@@ -126,6 +126,23 @@ final class BeyLogXTests: XCTestCase {
         ))
     }
 
+    func testBX54AndCX20PartsAreAvailableWithoutDuplicates() {
+        let required: [([String], String)] = [
+            (PartsCatalog.standardBlades, "ジークスペリオン"),
+            (PartsCatalog.ratchets, "0-70"),
+            (PartsCatalog.bits, "LP（ローポイント）"),
+            (PartsCatalog.lockChips, "フェニックス"),
+            (PartsCatalog.overBlades, "W（ウエイト）"),
+            (PartsCatalog.metalBlades, "フォース"),
+            (PartsCatalog.assistBlades, "H（ヘビー）"),
+            (PartsCatalog.ratchets, "M-65"),
+            (PartsCatalog.bits, "MT（メタルテーパー）")
+        ]
+        for (catalog, part) in required {
+            XCTAssertEqual(catalog.filter { $0 == part }.count, 1, part)
+        }
+    }
+
     func testPartsAreSortedWithinAlphabetAndJapaneseSyllabary() throws {
         let sorted = PartsCatalog.sorted(["か", "B", "あ", "A"])
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "beylogx-v13";
+const CACHE_NAME = "beylogx-v14";
 const APP_SHELL = [
   "./",
   "./index.html",

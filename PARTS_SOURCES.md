@@ -14,3 +14,13 @@
   - 公式：https://beyblade.takaratomy.co.jp/beyblade-x/lineup/bx52.html
 
 Web版とiPhone版の両カタログに同じ名称で追加。既存の保存値・データ形式は変更しない。
+
+## 2026-11-26
+
+- BX-54 ジークスペリオン0-70LP：単体ブレード「ジークスペリオン」、ビット「LP（ローポイント）」を追加。0-70は登録済み。
+  - 公式：https://beyblade.takaratomy.co.jp/beyblade-x/lineup/bx54.html
+- CX-20 フェニックスフォースWHM-65MT：CXエクスパンドの「W（ウエイト）」「フォース」、ラチェット「M-65」、ビット「MT（メタルテーパー）」を追加。ロックチップ「フェニックス」と「H（ヘビー）」は登録済み。
+  - 公式：https://beyblade.takaratomy.co.jp/beyblade-x/lineup/cx20.html
+  - パーツ名称確認：https://beybladewiki.com/ja/toys/beyblade/phoenixforce-whm-65mt
+
+両機種とも2026年11月21日発売。Web版・iPhone版の両カタログを更新。既存の保存値・データ形式は変更しない。
