@@ -1146,7 +1146,7 @@ function renderMatchupGraph() {
     box.innerHTML='<div class="empty-state"><strong>表示できる対面がありません</strong>最低対戦数を下げるか表示構成数を増やしてください。</div>';
     detail.replaceChildren();return;
   }
-  const n=chosen.length,w=Math.max(800,n*66),h=Math.max(500,n*48);
+  const n=chosen.length,w=Math.max(660,n*100),h=Math.max(440,n*62);
   const nw=180,nh=70,rx=w/2-nw/2-28,ry=h/2-nh/2-28;
   const pos=new Map();
   chosen.forEach((node,i)=>{
