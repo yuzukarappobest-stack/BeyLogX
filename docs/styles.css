@@ -609,3 +609,14 @@ dialog p { color: var(--muted); font-size: .82rem; }
 .advantage-win-finishes strong { color: var(--green); }
 .advantage-loss-finishes strong { color: var(--red); }
 @media (max-width: 440px) { .advantage-finishes { grid-template-columns: 1fr; } }
+
+/* v19: cumulative points in actual and reference matchup cards */
+.advantage-total-points { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.advantage-total-points > div { min-width: 0; display: grid; gap: 3px; background: var(--canvas); border-radius: 9px; padding: 9px 8px; text-align: center; }
+.advantage-total-points span { font-size: .69rem; color: var(--muted); }
+.advantage-total-points strong { font-size: 1rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.advantage-total-points .total-win strong { color: var(--green); }
+.advantage-total-points .total-loss strong { color: var(--red); }
+.advantage-total-points .total-net strong { color: var(--blue); }
+.advantage-reference .advantage-total-points > div { background: transparent; padding: 4px 2px; text-align: left; }
+.advantage-reference .advantage-total-points strong { font-size: .85rem; }

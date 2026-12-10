@@ -738,6 +738,19 @@ function outcomeText(summary) {
   return summary.wins + "勝 " + summary.losses + "敗" + (summary.draws ? " " + summary.draws + "分" : "");
 }
 
+function netPointsText(summary) {
+  const net = summary.winPoints - summary.lossPoints;
+  return (net > 0 ? "+" : "") + net;
+}
+
+function totalPointsHTML(summary) {
+  return `<div class="advantage-total-points">
+    <div class="total-win"><span>総得点</span><strong>${summary.winPoints}</strong></div>
+    <div class="total-loss"><span>総失点</span><strong>${summary.lossPoints}</strong></div>
+    <div class="total-net"><span>得失点差</span><strong>${netPointsText(summary)}</strong></div>
+  </div>`;
+}
+
 function withoutReverseHTML(summary) {
   if (!summary.reverseBattles) return "";
   const reference = summary.withoutReverse;
@@ -753,6 +766,7 @@ function withoutReverseHTML(summary) {
         <div><span>勝率</span><strong>${percentage(winRate)}</strong></div>
         <div><span>期待値 / 戦</span><strong>${signedPoints(expectedPoints)}</strong></div>
       </div>
+      ${totalPointsHTML(reference)}
       <small>勝ち方：${escapeHTML(finishDescription(reference.winFinishes))}</small>
       <small>負け方：${escapeHTML(finishDescription(reference.lossFinishes))}</small>
     </div>
@@ -792,6 +806,7 @@ function exportOutcome(summary) {
   return {
     count, wins: summary.wins, losses: summary.losses, draws: summary.draws,
     winPoints: summary.winPoints, lossPoints: summary.lossPoints,
+    netPoints: summary.winPoints - summary.lossPoints,
     winRate, expectedPoints,
     judgement: matchupJudgement(winRate, expectedPoints).label,
     winFinishes: Object.fromEntries(FINISHES.map(finish => [finish, summary.winFinishes[finish] ?? 0])),
@@ -901,6 +916,7 @@ function renderAdvantage() {
         <strong>${summary.expectedPoints > 0 ? "+" : ""}${summary.expectedPoints.toFixed(2)}</strong>
         <span>ポイント期待値 / 戦</span>
       </div>
+      ${totalPointsHTML(summary)}
       <div class="advantage-finishes">
         <div class="advantage-win-finishes"><span>勝ち方</span><strong>${escapeHTML(finishDescription(summary.winFinishes))}</strong></div>
         <div class="advantage-loss-finishes"><span>負け方</span><strong>${escapeHTML(finishDescription(summary.lossFinishes))}</strong></div>
@@ -943,6 +959,7 @@ function makeAdvantageScrollshots() {
       ...line(txt(row, ".ranking-number") + ". " + txt(row, ".advantage-opponent strong"), 26, true),
       ...line(txt(row, ".advantage-opponent small"), 21),
       ...line("実績：" + txt(row, ".judgement-badge") + "　勝率 " + txt(row, ".win-rate strong") + "　期待値 " + txt(row, ".expected strong"), 23, true),
+      ...line("総得点 " + txt(row, ".total-win strong") + "　総失点 " + txt(row, ".total-loss strong") + "　得失点差 " + txt(row, ".total-net strong"), 22, true),
       ...line("勝ち方：" + txt(row, ".advantage-win-finishes strong"), 20),
       ...line("負け方：" + txt(row, ".advantage-loss-finishes strong"), 20),
       ...line("リバース：" + txt(row, ".advantage-reverse strong"), 22)
@@ -951,6 +968,7 @@ function makeAdvantageScrollshots() {
       lines.push(...line("リバースなしの場合（参考値） " + txt(ref, ".judgement-badge"), 22, true));
       const values = [...ref.querySelectorAll(".reference-metrics > div")].map(div => txt(div, "span") + " " + txt(div, "strong"));
       lines.push(...line(values.join("　"), 22));
+      lines.push(...line("総得点 " + txt(ref, ".total-win strong") + "　総失点 " + txt(ref, ".total-loss strong") + "　得失点差 " + txt(ref, ".total-net strong"), 22));
       for (const detail of ref.querySelectorAll("small")) lines.push(...line(detail.textContent.trim(), 20));
     }
     return { lines, height: padding * 2 + lines.length * lineHeight };
