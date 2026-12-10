@@ -573,20 +573,39 @@ function opponentKey(bey) {
   return JSON.stringify(normalized);
 }
 
+function emptyOutcome(){return {wins:0,losses:0,draws:0,winPoints:0,lossPoints:0,winFinishes:{},lossFinishes:{}};}
+
+function resultWithoutReverse(result, finish, own, opponent) {
+  if (Boolean(own) === Boolean(opponent)) return { result, finish };
+  return { result: own ? "loss" : "win", finish: "オーバーフィニッシュ" };
+}
+
+function addOutcome(target, result, finish) {
+  if (result === "draw") { target.draws += 1; return; }
+  const win = result === "win";
+  const points = FINISH_POINTS[finish] ?? 0;
+  const finishes = win ? target.winFinishes : target.lossFinishes;
+  if (win) { target.wins += 1; target.winPoints += points; }
+  else { target.losses += 1; target.lossPoints += points; }
+  finishes[finish] = (finishes[finish] ?? 0) + 1;
+}
+
+function summaryMetrics(summary){
+  const count=summary.wins+summary.losses+summary.draws;
+  const decided=summary.wins+summary.losses;
+  return {count,winRate:decided?summary.wins/decided:0,expectedPoints:count?(summary.winPoints-summary.lossPoints)/count:0};
+}
+
 function emptyAggregate(opposingBey) {
   return {
     opponentBlade: bladeDescription(opposingBey, true),
     opponentRatchet: opposingBey.ratchet || "",
     opponentBit: opposingBey.bit || "",
-    wins: 0,
-    losses: 0,
-    draws: 0,
-    winPoints: 0,
-    lossPoints: 0,
-    winFinishes: {},
-    lossFinishes: {},
+    ...emptyOutcome(),
     reverseOccurrences: 0,
-    opponentReverseOccurrences: 0
+    opponentReverseOccurrences: 0,
+    reverseBattles: 0,
+    withoutReverse: emptyOutcome()
   };
 }
 
@@ -603,17 +622,10 @@ function addAnalysisEntry(
   if (reverseOccurred) aggregate.reverseOccurrences += 1;
   if (opposingReverseOccurred) aggregate.opponentReverseOccurrences += 1;
 
-  if (result === "win") {
-    aggregate.wins += 1;
-    aggregate.winPoints += FINISH_POINTS[record.finish] ?? 0;
-    aggregate.winFinishes[record.finish] = (aggregate.winFinishes[record.finish] ?? 0) + 1;
-  } else if (result === "loss") {
-    aggregate.losses += 1;
-    aggregate.lossPoints += FINISH_POINTS[record.finish] ?? 0;
-    aggregate.lossFinishes[record.finish] = (aggregate.lossFinishes[record.finish] ?? 0) + 1;
-  } else {
-    aggregate.draws += 1;
-  }
+  if (reverseOccurred || opposingReverseOccurred) aggregate.reverseBattles += 1;
+  addOutcome(aggregate, result, record.finish);
+  const hypothetical = resultWithoutReverse(result, record.finish, reverseOccurred, opposingReverseOccurred);
+  addOutcome(aggregate.withoutReverse, hypothetical.result, hypothetical.finish);
   map.set(key, aggregate);
 }
 
@@ -716,9 +728,40 @@ function matchupJudgement(winRate, expectedPoints) {
   return { label: "傾向混在", className: "mixed" };
 }
 
+function signedPoints(value) {
+  return (value > 0 ? "+" : "") + value.toFixed(2);
+}
+
+function outcomeText(summary) {
+  return summary.wins + "勝 " + summary.losses + "敗" + (summary.draws ? " " + summary.draws + "分" : "");
+}
+
+function withoutReverseHTML(summary) {
+  if (!summary.reverseBattles) return "";
+  const reference = summary.withoutReverse;
+  const { winRate, expectedPoints } = summaryMetrics(reference);
+  const judgement = matchupJudgement(winRate, expectedPoints);
+  return `
+    <div class="advantage-reference">
+      <div class="reference-heading"><strong>リバースなしの場合（参考値）</strong>
+        <span class="judgement-badge ${judgement.className}">${judgement.label}</span>
+      </div>
+      <div class="reference-metrics">
+        <div><span>結果</span><strong>${outcomeText(reference)}</strong></div>
+        <div><span>勝率</span><strong>${percentage(winRate)}</strong></div>
+        <div><span>期待値 / 戦</span><strong>${signedPoints(expectedPoints)}</strong></div>
+      </div>
+      <small>勝ち方：${escapeHTML(finishDescription(reference.winFinishes))}</small>
+      <small>負け方：${escapeHTML(finishDescription(reference.lossFinishes))}</small>
+    </div>
+  `;
+}
+
 function renderAdvantage() {
   const selection = $("#advantage-selection");
   const container = $("#advantage-results");
+  const shotButton = $("#advantage-scrollshot");
+  shotButton.disabled = true;
   if (!hasBladeSelection(states.analysis) || !states.analysis.bit) {
     selection.innerHTML = "";
     container.innerHTML = `<div class="empty-state"><strong>ブレードとビットを選択してください</strong>結果検索へ戻り、判定したいカスタムを選んでください。</div>`;
@@ -732,10 +775,7 @@ function renderAdvantage() {
 
   const eligible = analyze(states.analysis)
     .map(summary => {
-      const count = battleCount(summary);
-      const decided = summary.wins + summary.losses;
-      const winRate = decided ? summary.wins / decided : 0;
-      const expectedPoints = (summary.winPoints - summary.lossPoints) / count;
+      const { count, winRate, expectedPoints } = summaryMetrics(summary);
       return { ...summary, count, winRate, expectedPoints, judgement: matchupJudgement(winRate, expectedPoints) };
     })
     .filter(summary => summary.count >= 10);
@@ -762,6 +802,7 @@ function renderAdvantage() {
     return;
   }
 
+  shotButton.disabled = false;
   container.innerHTML = eligible.map((summary, index) => `
     <article class="card advantage-row">
       <span class="ranking-number">${index + 1}</span>
@@ -779,8 +820,144 @@ function renderAdvantage() {
         <strong>${summary.expectedPoints > 0 ? "+" : ""}${summary.expectedPoints.toFixed(2)}</strong>
         <span>ポイント期待値 / 戦</span>
       </div>
+      <div class="advantage-reverse">
+        <span>リバース（発生試合数）</span>
+        <strong>自分 ${summary.reverseOccurrences}回　相手 ${summary.opponentReverseOccurrences}回</strong>
+      </div>
+      ${withoutReverseHTML(summary)}
     </article>
   `).join("");
+}
+
+// Render every visible ranking card into a local PNG, including off-screen cards.
+function makeAdvantageScrollshots() {
+  const rows = $$("#advantage-results .advantage-row");
+  if (!rows.length) return [];
+  const width = 720, margin = 24, padding = 22, lineHeight = 31;
+  const font = '"Hiragino Sans", "Yu Gothic", system-ui, sans-serif';
+  const measure = document.createElement("canvas").getContext("2d");
+  if (!measure) throw new Error("Canvas unavailable");
+  const wrap = (value, size, bold, maxWidth) => {
+    measure.font = (bold ? "700 " : "400 ") + size + "px " + font;
+    const output = [];
+    let line = "";
+    for (const char of String(value)) {
+      if (line && measure.measureText(line + char).width > maxWidth) {
+        output.push(line); line = "";
+      }
+      line += char;
+    }
+    if (line) output.push(line);
+    return output.map(text => ({ text, size, bold }));
+  };
+  const line = (value, size = 22, bold = false) => wrap(value, size, bold, width - 2 * (margin + padding));
+  const txt = (row, selector) => row.querySelector(selector)?.textContent?.trim() || "";
+  const cards = rows.map(row => {
+    const ref = row.querySelector(".advantage-reference");
+    const lines = [
+      ...line(txt(row, ".ranking-number") + ". " + txt(row, ".advantage-opponent strong"), 26, true),
+      ...line(txt(row, ".advantage-opponent small"), 21),
+      ...line("実績：" + txt(row, ".judgement-badge") + "　勝率 " + txt(row, ".win-rate strong") + "　期待値 " + txt(row, ".expected strong"), 23, true),
+      ...line("リバース：" + txt(row, ".advantage-reverse strong"), 22)
+    ];
+    if (ref) {
+      lines.push(...line("リバースなしの場合（参考値） " + txt(ref, ".judgement-badge"), 22, true));
+      const values = [...ref.querySelectorAll(".reference-metrics > div")].map(div => txt(div, "span") + " " + txt(div, "strong"));
+      lines.push(...line(values.join("　"), 22));
+      for (const detail of ref.querySelectorAll("small")) lines.push(...line(detail.textContent.trim(), 20));
+    }
+    return { lines, height: padding * 2 + lines.length * lineHeight };
+  });
+  const order = $("#advantage-sort").selectedOptions[0]?.textContent || "";
+  const header = [
+    ...line("ベイログX｜有利不利判定", 31, true),
+    ...line("自分：" + txt(document, "#advantage-selection strong"), 25, true),
+    ...line(order + "・10戦以上・" + rows.length + "構成", 21),
+    ...line("参考値：自分のみ→オーバー負け、相手のみ→オーバー勝ち、両方→実績維持", 19),
+    ...line("期待値＝（獲得ポイント−失点ポイント）÷対戦数", 19)
+  ];
+  // Stay below conservative mobile canvas limits. Split exceptionally long reports, never omit a row.
+  const headerHeight = margin * 2 + (header.length + 1) * lineHeight;
+  const pages = [];
+  let page = [], height = headerHeight;
+  for (const card of cards) {
+    if (page.length && height + card.height + 12 > 7800) {
+      pages.push({ cards: page, height }); page = []; height = headerHeight;
+    }
+    page.push(card); height += card.height + 12;
+  }
+  if (page.length) pages.push({ cards: page, height });
+  return pages.map((item, index) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = item.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.fillStyle = "#f2f5f9"; ctx.fillRect(0, 0, width, canvas.height);
+    ctx.textBaseline = "middle";
+    function paint(lines, x, y) {
+      for (const entry of lines) {
+        ctx.fillStyle = entry.bold ? "#172033" : "#475569";
+        ctx.font = (entry.bold ? "700 " : "400 ") + entry.size + "px " + font;
+        ctx.fillText(entry.text, x, y + lineHeight / 2);
+        y += lineHeight;
+      }
+      return y;
+    }
+    let y = paint(header, margin + padding, margin);
+    y = paint(line("ページ " + (index + 1) + " / " + pages.length, 19), margin + padding, y) + margin;
+    for (const card of item.cards) {
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(margin, y, width - margin * 2, card.height);
+      paint(card.lines, margin + padding, y + padding);
+      y += card.height + 12;
+    }
+    const uri = canvas.toDataURL("image/png");
+    canvas.width = canvas.height = 1;
+    if (!uri.startsWith("data:image/png;base64,")) throw new Error("PNG generation failed");
+    const bytes = Uint8Array.from(atob(uri.split(",")[1]), char => char.charCodeAt(0));
+    const suffix = pages.length > 1 ? "_" + (index + 1) : "";
+    return new File([bytes], "BeyLogX_有利不利_" + dateStamp() + suffix + ".png", { type: "image/png" });
+  });
+}
+
+function showScrollshotDownloads(files) {
+  if (files.length === 1) {
+    download(files[0], files[0].name, "image/png");
+    showToast("スクロールショットを書き出しました");
+    return;
+  }
+  const dialog = document.createElement("dialog");
+  dialog.className = "scrollshot-downloads";
+  const heading = document.createElement("h3");
+  heading.textContent = "スクロールショット（" + files.length + "枚）";
+  dialog.append(heading);
+  const urls = files.map(file => {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url; link.download = file.name; link.textContent = file.name;
+    dialog.append(link);
+    return url;
+  });
+  const close = document.createElement("button");
+  close.type = "button"; close.className = "secondary-button"; close.textContent = "閉じる";
+  close.addEventListener("click", () => dialog.close());
+  dialog.append(close);
+  dialog.addEventListener("close", () => { urls.forEach(url => URL.revokeObjectURL(url)); dialog.remove(); }, { once: true });
+  document.body.append(dialog); dialog.showModal();
+}
+
+async function exportAdvantageScrollshot() {
+  try {
+    const files = makeAdvantageScrollshots();
+    if (!files.length) return;
+    if (navigator.share && navigator.canShare?.({ files })) {
+      try { await navigator.share({ files, title: "ベイログX 有利不利判定" }); return; }
+      catch (error) { if (error.name === "AbortError") return; }
+    }
+    showScrollshotDownloads(files);
+  } catch (error) {
+    console.error(error);
+    showToast("スクロールショットを作成できませんでした");
+  }
 }
 
 function renderAnalysis() {
@@ -1022,6 +1199,7 @@ function bindEvents() {
   $("#open-advantage").addEventListener("click", () => showView("advantage"));
   $("#advantage-back").addEventListener("click", () => showView("analysis"));
   $("#advantage-sort").addEventListener("change", renderAdvantage);
+  $("#advantage-scrollshot").addEventListener("click", exportAdvantageScrollshot);
   $$(".bottom-nav button").forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
 
   $("#data-menu-button").addEventListener("click", event => {

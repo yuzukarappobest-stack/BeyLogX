@@ -201,7 +201,10 @@
           <p class="eyebrow">MATCHUP JUDGEMENT</p>
           <h2 id="advantage-title">有利不利判定</h2>
         </div>
-        <button id="advantage-back" class="secondary-button" type="button">結果検索へ戻る</button>
+        <div class="advantage-heading-actions">
+          <button id="advantage-scrollshot" class="primary-button" type="button" disabled>スクロールショット</button>
+          <button id="advantage-back" class="secondary-button" type="button">結果検索へ戻る</button>
+        </div>
       </div>
 
       <section class="card judgement-rules">
@@ -214,6 +217,7 @@
           <span class="mixed">傾向混在：それ以外</span>
         </div>
         <small>ポイント期待値 ＝（獲得ポイント − 失点ポイント）÷ 対戦数</small>
+        <small>リバースなしの参考値：自分のみリバース → オーバー負け、相手のみ → オーバー勝ち、両方または両方なし → 実際の結果を維持。順位は実績で判定します。</small>
       </section>
 
       <section class="advantage-controls">
@@ -279,6 +283,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="./app.js?v=14"></script>
+  <script type="module" src="./app.js?v=15"></script>
 </body>
 </html>

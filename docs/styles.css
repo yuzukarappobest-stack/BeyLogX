@@ -578,3 +578,25 @@ dialog p { color: var(--muted); font-size: .82rem; }
   .judgement-badge { grid-column: 2; justify-self: start; }
   .advantage-value { grid-column: 2; }
 }
+
+/* v15: reverse-free reference and full ranking image export */
+.advantage-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.advantage-heading-actions button { white-space: nowrap; }
+.advantage-reverse, .advantage-reference { grid-column: 1 / -1; min-width: 0; }
+.advantage-reverse { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding-top: 9px; border-top: 1px solid var(--line); color: var(--muted); font-size: .75rem; }
+.advantage-reverse strong { color: var(--orange); }
+.advantage-reference { display: grid; gap: 7px; padding: 12px; background: var(--canvas); border-radius: 12px; font-size: .75rem; }
+.reference-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.reference-heading .judgement-badge { grid-column: auto; }
+.reference-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.reference-metrics > div { min-width: 0; display: grid; gap: 3px; }
+.reference-metrics span, .advantage-reference small { color: var(--muted); font-size: .69rem; overflow-wrap: anywhere; }
+.reference-metrics strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.scrollshot-downloads { width: min(90vw, 420px); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+.scrollshot-downloads a { display: block; overflow-wrap: anywhere; padding: 8px 0; }
+@media (max-width: 600px) {
+  #advantage-view .page-heading { align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+  .advantage-heading-actions { justify-content: flex-start; }
+  .advantage-heading-actions .primary-button { padding: 8px 10px; font-size: .75rem; }
+  .advantage-opponent strong { white-space: normal; overflow-wrap: anywhere; }
+}
