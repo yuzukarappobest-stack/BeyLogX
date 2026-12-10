@@ -601,6 +601,7 @@ function emptyAggregate(opposingBey) {
     opponentBlade: bladeDescription(opposingBey, true),
     opponentRatchet: opposingBey.ratchet || "",
     opponentBit: opposingBey.bit || "",
+    opponentConfiguration: JSON.parse(opponentKey(opposingBey)),
     ...emptyOutcome(),
     reverseOccurrences: 0,
     opponentReverseOccurrences: 0,
@@ -757,30 +758,16 @@ function withoutReverseHTML(summary) {
   `;
 }
 
-function renderAdvantage() {
-  const selection = $("#advantage-selection");
-  const container = $("#advantage-results");
-  const shotButton = $("#advantage-scrollshot");
-  shotButton.disabled = true;
-  if (!hasBladeSelection(states.analysis) || !states.analysis.bit) {
-    selection.innerHTML = "";
-    container.innerHTML = `<div class="empty-state"><strong>ブレードとビットを選択してください</strong>結果検索へ戻り、判定したいカスタムを選んでください。</div>`;
-    return;
-  }
+const ADVANTAGE_MIN_BATTLES = 10;
 
-  selection.innerHTML = `
-    <span>判定するカスタム</span>
-    <strong>${escapeHTML(selectedBeyName(states.analysis))}</strong>
-  `;
-
-  const eligible = analyze(states.analysis)
+function rankedAdvantage(selected, sortKey) {
+  const eligible = analyze(selected)
     .map(summary => {
       const { count, winRate, expectedPoints } = summaryMetrics(summary);
       return { ...summary, count, winRate, expectedPoints, judgement: matchupJudgement(winRate, expectedPoints) };
     })
-    .filter(summary => summary.count >= 10);
+    .filter(summary => summary.count >= ADVANTAGE_MIN_BATTLES);
 
-  const sortKey = $("#advantage-sort").value;
   eligible.sort((a, b) => {
     const pointsFirst = sortKey.startsWith("expectedPoints");
     const ascending = sortKey.endsWith("Low");
@@ -796,6 +783,99 @@ function renderAdvantage() {
       `${b.opponentBlade} ${b.opponentRatchet} ${b.opponentBit}`
     );
   });
+  return eligible;
+}
+
+function exportOutcome(summary) {
+  const { count, winRate, expectedPoints } = summaryMetrics(summary);
+  return {
+    count, wins: summary.wins, losses: summary.losses, draws: summary.draws,
+    winPoints: summary.winPoints, lossPoints: summary.lossPoints,
+    winRate, expectedPoints,
+    judgement: matchupJudgement(winRate, expectedPoints).label,
+    winFinishes: Object.fromEntries(FINISHES.map(finish => [finish, summary.winFinishes[finish] ?? 0])),
+    lossFinishes: Object.fromEntries(FINISHES.map(finish => [finish, summary.lossFinishes[finish] ?? 0]))
+  };
+}
+
+function makeAdvantageJSON(selected, sortKey) {
+  const rankings = rankedAdvantage(selected, sortKey);
+  const matchedRecords = exportRecords().filter(record =>
+    matchesSelected(record.myBey, selected) || matchesSelected(record.opponentBey, selected)
+  );
+  return {
+    schemaVersion: 1,
+    type: "BeyLogX.matchupJudgement",
+    exportedAt: new Date().toISOString(),
+    selectedBey: { ...selected },
+    selectedBeyName: selectedBeyName(selected),
+    sortKey,
+    minimumBattles: ADVANTAGE_MIN_BATTLES,
+    perspective: "selectedBey",
+    winRateFormula: "wins / (wins + losses); zero when no decided battles",
+    expectedPointsFormula: "(winPoints - lossPoints) / count",
+    finishPoints: { ...FINISH_POINTS },
+    reverseCounting: "number of battles with reverse on each side",
+    reverseReferenceRules: {
+      selectedOnly: "over loss (-2)",
+      opponentOnly: "over win (+2)",
+      bothOrNeither: "unchanged"
+    },
+    rankingCount: rankings.length,
+    rankings: rankings.map((summary, index) => ({
+      rank: index + 1,
+      opponentBlade: summary.opponentBlade,
+      opponentRatchet: summary.opponentRatchet,
+      opponentBit: summary.opponentBit,
+      opponentConfiguration: summary.opponentConfiguration,
+      actual: exportOutcome(summary),
+      reverse: {
+        selected: summary.reverseOccurrences,
+        opponent: summary.opponentReverseOccurrences,
+        either: summary.reverseBattles,
+        both: summary.reverseOccurrences + summary.opponentReverseOccurrences - summary.reverseBattles
+      },
+      withoutReverse: summary.reverseBattles ? exportOutcome(summary.withoutReverse) : null
+    })),
+    matchedRecordsScope: "All records matching selectedBey, including matchups below minimumBattles. Each original record included once; ranking aggregates retain existing per-side counting.",
+    matchedRecordCount: matchedRecords.length,
+    matchedRecords
+  };
+}
+
+function exportAdvantageJSON() {
+  if (!hasBladeSelection(states.analysis) || !states.analysis.bit) return;
+  try {
+    const payload = makeAdvantageJSON(states.analysis, $("#advantage-sort").value);
+    const name = selectedBeyName(states.analysis).replace(/[\\/:*?"<>|]/g, "_");
+    download(JSON.stringify(payload, null, 2), "BeyLogX_有利不利_" + name + "_" + dateStamp() + ".json", "application/json;charset=utf-8");
+    showToast("有利不利判定のJSONを書き出しました");
+  } catch (error) {
+    console.error(error);
+    showToast("JSONを書き出せませんでした");
+  }
+}
+
+function renderAdvantage() {
+  const selection = $("#advantage-selection");
+  const container = $("#advantage-results");
+  const shotButton = $("#advantage-scrollshot");
+  const jsonButton = $("#advantage-json");
+  shotButton.disabled = true;
+  jsonButton.disabled = true;
+  if (!hasBladeSelection(states.analysis) || !states.analysis.bit) {
+    selection.innerHTML = "";
+    container.innerHTML = `<div class="empty-state"><strong>ブレードとビットを選択してください</strong>結果検索へ戻り、判定したいカスタムを選んでください。</div>`;
+    return;
+  }
+
+  selection.innerHTML = `
+    <span>判定するカスタム</span>
+    <strong>${escapeHTML(selectedBeyName(states.analysis))}</strong>
+  `;
+
+  const eligible = rankedAdvantage(states.analysis, $("#advantage-sort").value);
+  jsonButton.disabled = false;
 
   if (eligible.length === 0) {
     container.innerHTML = `<div class="empty-state"><strong>10戦以上の相手構成がありません</strong>同じブレード＋ビットの相手と10戦以上対戦すると判定されます。</div>`;
@@ -1206,6 +1286,7 @@ function bindEvents() {
   $("#advantage-back").addEventListener("click", () => showView("analysis"));
   $("#advantage-sort").addEventListener("change", renderAdvantage);
   $("#advantage-scrollshot").addEventListener("click", exportAdvantageScrollshot);
+  $("#advantage-json").addEventListener("click", exportAdvantageJSON);
   $$(".bottom-nav button").forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
 
   $("#data-menu-button").addEventListener("click", event => {
