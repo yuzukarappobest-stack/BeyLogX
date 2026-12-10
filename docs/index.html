@@ -8,7 +8,7 @@
   <title>ベイログX Web</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=19">
+  <link rel="stylesheet" href="./styles.css?v=20">
 </head>
 <body>
   <header class="app-header">
@@ -189,6 +189,7 @@
         <div id="analysis-config" class="config-fields analysis-fields"></div>
         <p class="hint">ラチェットとビットは任意。未選択なら、そのパーツを問わず集計します。</p>
         <button id="open-advantage" class="primary-button analysis-action" type="button">有利不利判定を見る</button>
+        <button id="open-graph" class="secondary-button analysis-action" type="button">相関図を見る</button>
       </section>
       <section id="analysis-self-destruct" class="self-destruct-summary" hidden></section>
       <div id="analysis-heading"></div>
@@ -204,6 +205,7 @@
         <div class="advantage-heading-actions">
           <button id="advantage-scrollshot" class="primary-button" type="button" disabled>スクロールショット</button>
           <button id="advantage-json" class="secondary-button" type="button" disabled>JSON書き出し</button>
+          <button id="advantage-graph" class="secondary-button" type="button">相関図</button>
           <button id="advantage-back" class="secondary-button" type="button">結果検索へ戻る</button>
         </div>
       </div>
@@ -234,6 +236,26 @@
         </label>
       </section>
       <div id="advantage-results" class="advantage-results"></div>
+    </section>
+
+    <section id="graph-view" class="view" aria-labelledby="graph-title">
+      <div class="page-heading"><div><p class="eyebrow">MATCHUP NETWORK</p><h2 id="graph-title">相関図</h2></div><button id="graph-back" class="secondary-button" type="button">結果検索へ戻る</button></div>
+      <section class="card graph-controls">
+        <p class="hint">ブレード＋ビット単位（ラチェットは合算）。実際の対戦結果を使用し、有利側から不利側に矢印。五分は↔。CXは既存のロックチップ性能区分を使用。</p>
+        <div class="graph-fields">
+          <label class="field"><span>判定基準</span><select id="graph-mode"><option value="winRate">勝率</option><option value="expectedPoints">ポイント期待値</option></select></label>
+          <label class="field"><span>スタジアム</span><select id="graph-stadium"><option>エクストリームスタジアム</option><option>インフィニティスタジアム</option><option value="all">すべて</option></select></label>
+          <label class="field"><span id="graph-tolerance-label">五分の幅（50% ± ％ポイント）</span><input id="graph-tolerance" type="number" min="0" max="50" step="1" value="2"></label>
+          <label class="field"><span>最低対戦数</span><select id="graph-minimum"><option value="5">5戦</option><option value="10" selected>10戦</option><option value="20">20戦</option><option value="30">30戦</option><option value="50">50戦</option></select></label>
+          <label class="field"><span>表示構成数（最大）</span><select id="graph-limit"><option value="6">6</option><option value="12" selected>12</option><option value="20">20</option><option value="30">30</option><option value="1000">すべて</option></select></label>
+          <label class="field"><span>絞り込み</span><select id="graph-focus"><option value="">全体（対戦数順）</option></select></label>
+        </div>
+        <p class="hint" id="graph-threshold-note"></p>
+        <p class="hint" id="graph-status" aria-live="polite"></p>
+        <p class="hint">青 → 有利 ／ 灰 ↔ 五分。線なしは未対戦・試行数不足・表示範囲外。全体は対象対戦数の多い順。ノードをタップすると絞り込み。横スクロールで全体を確認。</p>
+      </section>
+      <div class="card graph-scroll" id="graph-canvas"></div>
+      <h3>表示中の対面の内訳</h3><div id="graph-details" class="graph-details"></div>
     </section>
 
     <section id="data-view" class="view" aria-labelledby="data-title">
@@ -284,6 +306,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="./app.js?v=19"></script>
+  <script type="module" src="./app.js?v=20"></script>
 </body>
 </html>

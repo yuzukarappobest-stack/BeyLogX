@@ -620,3 +620,24 @@ dialog p { color: var(--muted); font-size: .82rem; }
 .advantage-total-points .total-net strong { color: var(--blue); }
 .advantage-reference .advantage-total-points > div { background: transparent; padding: 4px 2px; text-align: left; }
 .advantage-reference .advantage-total-points strong { font-size: .85rem; }
+
+/* v20 matchup network */
+.graph-controls { margin-bottom:12px; }
+.graph-fields { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0; }
+.graph-fields select,.graph-fields input { min-width:0;width:100%; }
+.graph-fields .field { min-width:0; }
+.graph-scroll { overflow:auto;padding:0;max-height:75vh;background:#f7f9fc; }
+.graph-scroll svg { display:block;max-width:none; }
+.graph-edge { stroke:#316ba4;stroke-width:2;opacity:.66; }
+.graph-edge.graph-even { stroke:#78828e;stroke-dasharray:5 3; }
+.graph-node { cursor:pointer; }
+.graph-node rect { fill:white;stroke:#8b9bad;stroke-width:1.4; }
+.graph-node:focus rect,.graph-node:hover rect { stroke:#316ba4;stroke-width:3; }
+.graph-node text { fill:#172033;font-size:13px;text-anchor:middle;font-weight:700;pointer-events:none; }
+.graph-node .graph-bit { fill:#316ba4;font-size:15px; }
+.graph-details { display:grid;gap:8px; }
+.graph-pair { background:white;border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:5px;overflow-wrap:anywhere; }
+.graph-pair strong { font-size:.86rem; }
+.graph-pair strong span { color:#316ba4; }
+.graph-pair small { color:var(--muted);font-variant-numeric:tabular-nums; }
+@media(max-width:440px) { .graph-fields { grid-template-columns:1fr; } }

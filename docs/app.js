@@ -1065,6 +1065,127 @@ async function exportAdvantageScrollshot() {
   }
 }
 
+
+function graphIdentity(bey) {
+  if (!hasBladeSelection(bey) || !bey.bit) return null;
+  const config = JSON.parse(opponentKey(bey));
+  config.ratchet = "";
+  if (config.system === SYSTEM.standard) {
+    config.lockChip = config.mainBlade = config.overBlade = config.metalBlade = config.assistBlade = "";
+  } else if (config.system === SYSTEM.custom) {
+    config.blade = config.overBlade = config.metalBlade = "";
+  } else {
+    config.blade = config.mainBlade = "";
+  }
+  return {key:JSON.stringify(config),blade:bladeDescription(bey,true),bit:bey.bit.split("（")[0],label:bladeDescription(bey,true)+" "+bey.bit.split("（")[0]};
+}
+
+function buildMatchupGraph(source, stadium, minimum) {
+  const nodes = new Map(), pairs = new Map(), seen = new Set();
+  for (const record of source) {
+    if (stadium !== "all" && (record.stadium || "エクストリームスタジアム") !== stadium) continue;
+    if (record.id && seen.has(record.id)) continue;
+    if (record.id) seen.add(record.id);
+    const my = graphIdentity(record.myBey), other = graphIdentity(record.opponentBey);
+    if (!my || !other || my.key === other.key) continue;
+    if (!["自分の勝ち","相手の勝ち","引き分け"].includes(record.winner)) continue;
+    const [a,b] = my.key < other.key ? [my,other] : [other,my];
+    const key = JSON.stringify([a.key,b.key]);
+    const pair = pairs.get(key) || {a:a.key,b:b.key,...emptyOutcome()};
+    const result = record.winner === "引き分け" ? "draw" :
+      ((record.winner === "自分の勝ち") === (my.key === a.key) ? "win" : "loss");
+    addOutcome(pair,result,record.finish);
+    pairs.set(key,pair); nodes.set(a.key,a); nodes.set(b.key,b);
+  }
+  const eligible = [...pairs.values()].map(p=>({...p,...summaryMetrics(p)})).filter(p=>p.count>=minimum);
+  const totals = new Map();
+  for(const p of eligible) for(const k of [p.a,p.b]) totals.set(k,(totals.get(k)||0)+p.count);
+  return {nodes:[...nodes.values()].filter(n=>totals.has(n.key)).map(n=>({...n,count:totals.get(n.key)})).sort((a,b)=>b.count-a.count||collator.compare(a.label,b.label)),pairs:eligible};
+}
+
+function graphDirection(pair,mode,tolerance) {
+  if(mode==="winRate" && pair.wins+pair.losses===0) return null;
+  const value=mode==="winRate"?(pair.winRate-.5)*100:pair.expectedPoints;
+  return Math.abs(value)<=tolerance+1e-9?"even":value>0?"a":"b";
+}
+
+const graphTolerances={winRate:2,expectedPoints:.1};
+function renderMatchupGraph() {
+  const mode=$("#graph-mode").value,stadium=$("#graph-stadium").value;
+  const minimum=Number($("#graph-minimum").value)||10;
+  const field=$("#graph-tolerance"),raw=field.valueAsNumber;
+  const tolerance=Number.isFinite(raw)?Math.max(0,Math.min(mode==="winRate"?50:3,raw)):graphTolerances[mode];
+  field.value=String(tolerance); graphTolerances[mode]=tolerance;
+  const limit=Number($("#graph-limit").value);
+  const graph=buildMatchupGraph(records,stadium,minimum);
+  const allEdges=graph.pairs.filter(p=>graphDirection(p,mode,tolerance)!==null);
+  const available=new Set(allEdges.flatMap(p=>[p.a,p.b]));
+  const focusField=$("#graph-focus"),previous=focusField.value;
+  focusField.replaceChildren(new Option("全体（対戦数順）",""));
+  for(const n of graph.nodes.filter(n=>available.has(n.key))) focusField.append(new Option(n.label,n.key));
+  focusField.value=available.has(previous)?previous:"";
+  const focus=focusField.value;
+  const relevant=focus?allEdges.filter(p=>p.a===focus||p.b===focus):allEdges;
+  const eligibleKeys=new Set(relevant.flatMap(p=>[p.a,p.b]));
+  const eligibleNodes=graph.nodes.filter(n=>eligibleKeys.has(n.key));
+  let chosen;
+  if(focus) {
+    const neighbors=relevant.slice().sort((a,b)=>b.count-a.count).map(p=>p.a===focus?p.b:p.a);
+    const keys=new Set([focus,...neighbors.slice(0,limit-1)]);
+    chosen=eligibleNodes.filter(n=>keys.has(n.key));
+  } else chosen=eligibleNodes.slice(0,limit);
+  const keys=new Set(chosen.map(n=>n.key));
+  const edges=relevant.filter(p=>keys.has(p.a)&&keys.has(p.b));
+  const connected=new Set(edges.flatMap(p=>[p.a,p.b]));
+  chosen=chosen.filter(n=>connected.has(n.key));
+  const names=new Map(graph.nodes.map(n=>[n.key,n.label]));
+  $("#graph-status").textContent="表示 "+chosen.length+" / "+eligibleNodes.length+"構成、"+edges.length+" / "+relevant.length+"対面（"+minimum+"戦以上）";
+  $("#graph-threshold-note").textContent=mode==="winRate"?"五分："+(50-tolerance).toFixed(1)+"〜"+(50+tolerance).toFixed(1)+"%（引き分けを除く）":"五分："+(-tolerance).toFixed(2)+"〜+"+tolerance.toFixed(2)+"点/戦";
+  const box=$("#graph-canvas"),detail=$("#graph-details");
+  if(!edges.length) {
+    box.innerHTML='<div class="empty-state"><strong>表示できる対面がありません</strong>最低対戦数を下げるか表示構成数を増やしてください。</div>';
+    detail.replaceChildren();return;
+  }
+  const n=chosen.length,w=Math.max(800,n*66),h=Math.max(500,n*48);
+  const nw=180,nh=70,rx=w/2-nw/2-28,ry=h/2-nh/2-28;
+  const pos=new Map();
+  chosen.forEach((node,i)=>{
+    const angle=-Math.PI/2+2*Math.PI*i/n;
+    pos.set(node.key,{x:w/2+rx*Math.cos(angle),y:h/2+ry*Math.sin(angle)});
+  });
+  const boundary=(a,b)=>{
+    const dx=b.x-a.x,dy=b.y-a.y;
+    const t=Math.min(dx?(nw/2+5)/Math.abs(dx):Infinity,dy?(nh/2+5)/Math.abs(dy):Infinity);
+    return {x:a.x+dx*t,y:a.y+dy*t};
+  };
+  const edgeSVG=edges.map(p=>{
+    const dir=graphDirection(p,mode,tolerance),from=dir==="b"?p.b:p.a,to=dir==="b"?p.a:p.b;
+    const a=pos.get(from),b=pos.get(to),start=boundary(a,b),end=boundary(b,a);
+    const title=names.get(from)+(dir==="even"?" ↔ ":" → ")+names.get(to)+"（"+p.count+"戦）";
+    return '<line x1="'+start.x+'" y1="'+start.y+'" x2="'+end.x+'" y2="'+end.y+'" class="graph-edge '+(dir==="even"?"graph-even":"graph-adv")+'" marker-end="url(#'+(dir==="even"?"graph-arrow-even":"graph-arrow")+')" '+(dir==="even"?'marker-start="url(#graph-arrow-even)"':'')+'><title>'+escapeHTML(title)+'</title></line>';
+  }).join("");
+  const nodeSVG=chosen.map(node=>{
+    const {x,y}=pos.get(node.key),chars=Array.from(node.blade);
+    const parts=[chars.slice(0,13).join(""),chars.slice(13,26).join("")+(chars.length>26?"…":"")].filter(Boolean);
+    return '<g class="graph-node" data-graph-key="'+escapeHTML(node.key)+'" role="button" tabindex="0" aria-label="'+escapeHTML(node.label+"に絞り込む")+'"><title>'+escapeHTML(node.label)+'</title><rect x="'+(x-nw/2)+'" y="'+(y-nh/2)+'" width="'+nw+'" height="'+nh+'" rx="11"/><text x="'+x+'" y="'+(y-14)+'">'+escapeHTML(parts[0])+'</text>'+(parts[1]?'<text x="'+x+'" y="'+(y+3)+'">'+escapeHTML(parts[1])+'</text>':'')+'<text class="graph-bit" x="'+x+'" y="'+(y+23)+'">'+escapeHTML(node.bit)+'</text></g>';
+  }).join("");
+  box.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'" role="group" aria-label="ベイ相性相関図"><defs><marker id="graph-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7 Z" fill="#316ba4"/></marker><marker id="graph-arrow-even" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7 Z" fill="#78828e"/></marker></defs>'+edgeSVG+nodeSVG+'</svg>';
+  detail.innerHTML=edges.slice().sort((a,b)=>b.count-a.count).map(p=>{
+    const dir=graphDirection(p,mode,tolerance),flip=dir==="b";
+    const wr=flip?1-p.winRate:p.winRate,ev=flip?-p.expectedPoints:p.expectedPoints,wp=flip?p.lossPoints:p.winPoints,lp=flip?p.winPoints:p.lossPoints;
+    return '<article class="graph-pair"><strong>'+escapeHTML(names.get(flip?p.b:p.a))+' <span>'+(dir==="even"?"↔":"→")+'</span> '+escapeHTML(names.get(flip?p.a:p.b))+'</strong><small>'+p.count+'戦 ・ '+(p.wins+p.losses?percentage(wr):"—")+' / '+signedPoints(ev)+'点/戦 / '+wp+'−'+lp+'点</small></article>';
+  }).join("");
+}
+
+function changeGraphMode() {
+  const mode=$("#graph-mode").value,field=$("#graph-tolerance");
+  field.max=mode==="winRate"?"50":"3";
+  field.step=mode==="winRate"?"1":"0.05";
+  field.value=String(graphTolerances[mode]);
+  $("#graph-tolerance-label").textContent=mode==="winRate"?"五分の幅（50% ± ％ポイント）":"五分の幅（0 ± 点/戦）";
+  renderMatchupGraph();
+}
+
 function renderAnalysis() {
   const heading = $("#analysis-heading");
   const container = $("#analysis-results");
@@ -1129,11 +1250,12 @@ function renderAllDataViews() {
 
 function showView(name) {
   $$(".view").forEach(view => view.classList.toggle("is-active", view.id === `${name}-view`));
-  const navigationView = name === "advantage" ? "analysis" : name;
+  const navigationView = ["advantage","graph"].includes(name) ? "analysis" : name;
   $$(".bottom-nav button").forEach(button => button.classList.toggle("is-active", button.dataset.view === navigationView));
   if (name === "history") renderHistory();
   if (name === "analysis") renderAnalysis();
   if (name === "advantage") renderAdvantage();
+  if (name === "graph") renderMatchupGraph();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -1303,6 +1425,23 @@ function bindEvents() {
   $("#favorite-delete").addEventListener("click", deleteFavorite);
   $("#open-advantage").addEventListener("click", () => showView("advantage"));
   $("#advantage-back").addEventListener("click", () => showView("analysis"));
+  $("#open-graph").addEventListener("click", () => showView("graph"));
+  $("#advantage-graph").addEventListener("click", () => showView("graph"));
+  $("#graph-back").addEventListener("click", () => showView("analysis"));
+  $("#graph-mode").addEventListener("change", changeGraphMode);
+  for (const id of ["graph-stadium","graph-minimum","graph-limit","graph-focus","graph-tolerance"]) {
+    $("#"+id).addEventListener("change",renderMatchupGraph);
+  }
+  const focusNode = event => {
+    const node = event.target.closest("[data-graph-key]");
+    if (!node) return;
+    $("#graph-focus").value = $("#graph-focus").value === node.dataset.graphKey ? "" : node.dataset.graphKey;
+    renderMatchupGraph();
+  };
+  $("#graph-canvas").addEventListener("click",focusNode);
+  $("#graph-canvas").addEventListener("keydown",event=>{
+    if (event.key==="Enter"||event.key===" ") { event.preventDefault(); focusNode(event); }
+  });
   $("#advantage-sort").addEventListener("change", renderAdvantage);
   $("#advantage-scrollshot").addEventListener("click", exportAdvantageScrollshot);
   $("#advantage-json").addEventListener("click", exportAdvantageJSON);
