@@ -143,6 +143,15 @@ final class BeyLogXTests: XCTestCase {
         }
     }
 
+    func testV2BladesAreDistinctFromOriginals() {
+        for original in ["ドランソード", "ヘルズサイズ", "ウィザードアロー", "ナイトシールド"] {
+            let v2 = original + "V2"
+            XCTAssertEqual(PartsCatalog.standardBlades.filter { $0 == original }.count, 1)
+            XCTAssertEqual(PartsCatalog.standardBlades.filter { $0 == v2 }.count, 1)
+            XCTAssertFalse(BeyConfiguration(blade: original).hasSameBlade(as: BeyConfiguration(blade: v2)))
+        }
+    }
+
     func testPartsAreSortedWithinAlphabetAndJapaneseSyllabary() throws {
         let sorted = PartsCatalog.sorted(["か", "B", "あ", "A"])
 
