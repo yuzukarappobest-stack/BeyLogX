@@ -1110,6 +1110,122 @@ function graphDirection(pair,mode,tolerance) {
 }
 
 const graphTolerances={winRate:2,expectedPoints:.1};
+
+/* v21: local SVG camera; the page itself is not zoomed. */
+let graphCamera = null;
+function graphCameraFit(w,h,vw,vh) {
+  const fit=Math.min(vw/w,vh/h);
+  return {w,h,vw,vh,fit,scale:fit,cx:w/2,cy:h/2};
+}
+function constrainGraphCamera(c) {
+  const halfW=c.vw/(2*c.scale),halfH=c.vh/(2*c.scale);
+  c.cx=halfW*2>=c.w?c.w/2:Math.max(halfW,Math.min(c.w-halfW,c.cx));
+  c.cy=halfH*2>=c.h?c.h/2:Math.max(halfH,Math.min(c.h-halfH,c.cy));
+  return c;
+}
+function zoomGraphCamera(c,scale,from,to=from) {
+  const next=Math.max(c.fit,Math.min(Math.max(c.fit*12,3),scale));
+  const wx=c.cx+(from.x-c.vw/2)/c.scale,wy=c.cy+(from.y-c.vh/2)/c.scale;
+  return constrainGraphCamera({...c,scale:next,cx:wx-(to.x-c.vw/2)/next,cy:wy-(to.y-c.vh/2)/next});
+}
+function paintGraphCamera() {
+  const c=graphCamera,svg=$("#graph-canvas").querySelector("svg");
+  if(!c||!svg)return;
+  const w=c.vw/c.scale,h=c.vh/c.scale;
+  svg.setAttribute("viewBox",[c.cx-w/2,c.cy-h/2,w,h].join(" "));
+  $("#graph-zoom-level").textContent=Math.round(c.scale/c.fit*100)+"%";
+  $("#graph-zoom-out").disabled=c.scale<=c.fit+1e-9;
+  $("#graph-zoom-in").disabled=c.scale>=Math.max(c.fit*12,3)-1e-9;
+}
+function resetGraphCamera() {
+  const box=$("#graph-canvas"),svg=box.querySelector("svg");
+  if(!svg) {
+    graphCamera=null;$("#graph-zoom-level").textContent="—";
+    for(const id of ["graph-zoom-in","graph-zoom-out","graph-zoom-fit"]) $("#"+id).disabled=true;
+    return;
+  }
+  const w=Number(svg.getAttribute("width")),h=Number(svg.getAttribute("height"));
+  if(!box.clientWidth||!box.clientHeight||!w||!h)return;
+  graphCamera=graphCameraFit(w,h,box.clientWidth,box.clientHeight);
+  $("#graph-zoom-fit").disabled=false;
+  paintGraphCamera();
+}
+function zoomGraphBy(factor) {
+  if(!graphCamera)return;
+  const c=graphCamera;
+  graphCamera=zoomGraphCamera(c,c.scale*factor,{x:c.vw/2,y:c.vh/2});
+  paintGraphCamera();
+}
+function bindGraphGestures() {
+  const box=$("#graph-canvas"),pointers=new Map();
+  let moved=false, startNode=null, first=null;
+  const point=e=>{const rect=box.getBoundingClientRect();return {x:e.clientX-rect.left-box.clientLeft,y:e.clientY-rect.top-box.clientTop};};
+  const middle=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const focus=key=>{
+    if(!key)return;
+    $("#graph-focus").value=$("#graph-focus").value===key?"":key;
+    renderMatchupGraph();
+  };
+  box.addEventListener("pointerdown",e=>{
+    if(!graphCamera||(e.pointerType==="mouse"&&e.button!==0))return;
+    const p=point(e);
+    if(!pointers.size){moved=false;first=p;startNode=e.target.closest("[data-graph-key]")?.dataset.graphKey||null;}
+    else moved=true;
+    pointers.set(e.pointerId,p);
+    box.setPointerCapture(e.pointerId);
+  });
+  box.addEventListener("pointermove",e=>{
+    if(!graphCamera||!pointers.has(e.pointerId))return;
+    const previous=[...pointers.values()],p=point(e);
+    const old=pointers.get(e.pointerId);
+    pointers.set(e.pointerId,p);
+    const current=[...pointers.values()],c=graphCamera;
+    if(current.length>=2) {
+      moved=true;
+      const d0=distance(previous[0],previous[1]),d1=distance(current[0],current[1]);
+      if(d0>1&&d1>1)graphCamera=zoomGraphCamera(c,c.scale*d1/d0,middle(previous[0],previous[1]),middle(current[0],current[1]));
+    } else {
+      if(!moved&&distance(first,p)>6)moved=true;
+      if(moved)graphCamera=constrainGraphCamera({...c,cx:c.cx-(p.x-old.x)/c.scale,cy:c.cy-(p.y-old.y)/c.scale});
+    }
+    if(moved){e.preventDefault();paintGraphCamera();}
+  });
+  const finish=(e,cancel)=>{
+    if(!pointers.has(e.pointerId))return;
+    if(cancel||distance(pointers.get(e.pointerId),point(e))>6)moved=true;
+    pointers.delete(e.pointerId);
+    if(!pointers.size){
+      const key=!moved&&!cancel?startNode:null;
+      startNode=null;first=null;
+      if(key)focus(key);
+    }
+  };
+  box.addEventListener("pointerup",e=>finish(e,false));
+  box.addEventListener("pointercancel",e=>finish(e,true));
+  box.addEventListener("lostpointercapture",e=>finish(e,true));
+  box.addEventListener("keydown",e=>{
+    const node=e.target.closest("[data-graph-key]");
+    if(node&&(e.key==="Enter"||e.key===" ")){e.preventDefault();focus(node.dataset.graphKey);}
+  });
+  box.addEventListener("click",e=>{
+    // Keyboard/assistive synthetic clicks only; pointer taps are handled above.
+    if(e.detail===0&&!(e.pointerType))focus(e.target.closest("[data-graph-key]")?.dataset.graphKey);
+  });
+  box.addEventListener("wheel",e=>{
+    if(!graphCamera||!e.ctrlKey)return;
+    e.preventDefault();
+    graphCamera=zoomGraphCamera(graphCamera,graphCamera.scale*Math.exp(-e.deltaY*.012),point(e));
+    paintGraphCamera();
+  },{passive:false});
+  $("#graph-zoom-in").addEventListener("click",()=>zoomGraphBy(1.35));
+  $("#graph-zoom-out").addEventListener("click",()=>zoomGraphBy(1/1.35));
+  $("#graph-zoom-fit").addEventListener("click",resetGraphCamera);
+  if(typeof ResizeObserver!=="undefined")new ResizeObserver(()=>{
+    if(graphCamera&&box.clientWidth&&box.clientHeight&&(box.clientWidth!==graphCamera.vw||box.clientHeight!==graphCamera.vh))resetGraphCamera();
+  }).observe(box);
+}
+
 function renderMatchupGraph() {
   const mode=$("#graph-mode").value,stadium=$("#graph-stadium").value;
   const minimum=Number($("#graph-minimum").value)||10;
@@ -1144,7 +1260,7 @@ function renderMatchupGraph() {
   const box=$("#graph-canvas"),detail=$("#graph-details");
   if(!edges.length) {
     box.innerHTML='<div class="empty-state"><strong>表示できる対面がありません</strong>最低対戦数を下げるか表示構成数を増やしてください。</div>';
-    detail.replaceChildren();return;
+    detail.replaceChildren();resetGraphCamera();return;
   }
   const n=chosen.length,w=Math.max(660,n*100),h=Math.max(440,n*62);
   const nw=180,nh=70,rx=w/2-nw/2-28,ry=h/2-nh/2-28;
@@ -1170,6 +1286,7 @@ function renderMatchupGraph() {
     return '<g class="graph-node" data-graph-key="'+escapeHTML(node.key)+'" role="button" tabindex="0" aria-label="'+escapeHTML(node.label+"に絞り込む")+'"><title>'+escapeHTML(node.label)+'</title><rect x="'+(x-nw/2)+'" y="'+(y-nh/2)+'" width="'+nw+'" height="'+nh+'" rx="11"/><text x="'+x+'" y="'+(y-14)+'">'+escapeHTML(parts[0])+'</text>'+(parts[1]?'<text x="'+x+'" y="'+(y+3)+'">'+escapeHTML(parts[1])+'</text>':'')+'<text class="graph-bit" x="'+x+'" y="'+(y+23)+'">'+escapeHTML(node.bit)+'</text></g>';
   }).join("");
   box.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'" role="group" aria-label="ベイ相性相関図"><defs><marker id="graph-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7 Z" fill="#316ba4"/></marker><marker id="graph-arrow-even" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7 Z" fill="#78828e"/></marker></defs>'+edgeSVG+nodeSVG+'</svg>';
+  resetGraphCamera();
   detail.innerHTML=edges.slice().sort((a,b)=>b.count-a.count).map(p=>{
     const dir=graphDirection(p,mode,tolerance),flip=dir==="b";
     const wr=flip?1-p.winRate:p.winRate,ev=flip?-p.expectedPoints:p.expectedPoints,wp=flip?p.lossPoints:p.winPoints,lp=flip?p.winPoints:p.lossPoints;
@@ -1432,16 +1549,7 @@ function bindEvents() {
   for (const id of ["graph-stadium","graph-minimum","graph-limit","graph-focus","graph-tolerance"]) {
     $("#"+id).addEventListener("change",renderMatchupGraph);
   }
-  const focusNode = event => {
-    const node = event.target.closest("[data-graph-key]");
-    if (!node) return;
-    $("#graph-focus").value = $("#graph-focus").value === node.dataset.graphKey ? "" : node.dataset.graphKey;
-    renderMatchupGraph();
-  };
-  $("#graph-canvas").addEventListener("click",focusNode);
-  $("#graph-canvas").addEventListener("keydown",event=>{
-    if (event.key==="Enter"||event.key===" ") { event.preventDefault(); focusNode(event); }
-  });
+  bindGraphGestures();
   $("#advantage-sort").addEventListener("change", renderAdvantage);
   $("#advantage-scrollshot").addEventListener("click", exportAdvantageScrollshot);
   $("#advantage-json").addEventListener("click", exportAdvantageJSON);

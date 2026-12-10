@@ -8,7 +8,7 @@
   <title>ベイログX Web</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=20">
+  <link rel="stylesheet" href="./styles.css?v=21">
 </head>
 <body>
   <header class="app-header">
@@ -252,8 +252,14 @@
         </div>
         <p class="hint" id="graph-threshold-note"></p>
         <p class="hint" id="graph-status" aria-live="polite"></p>
-        <p class="hint">青 → 有利 ／ 灰 ↔ 五分。線なしは未対戦・試行数不足・表示範囲外。全体は対象対戦数の多い順。ノードをタップすると絞り込み。横スクロールで全体を確認。</p>
+        <p class="hint">青 → 有利 ／ 灰 ↔ 五分。線なしは未対戦・試行数不足・表示範囲外。全体は対象対戦数の多い順。ノードをタップすると絞り込み。2本指で拡大・縮小、1本指で図を移動。</p>
       </section>
+      <div class="graph-zoom-toolbar" aria-label="相関図の拡大縮小">
+        <button id="graph-zoom-out" class="secondary-button" type="button" aria-label="縮小" disabled>−</button>
+        <span id="graph-zoom-level">—</span>
+        <button id="graph-zoom-in" class="secondary-button" type="button" aria-label="拡大" disabled>＋</button>
+        <button id="graph-zoom-fit" class="secondary-button" type="button" disabled>全体表示</button>
+      </div>
       <div class="card graph-scroll" id="graph-canvas"></div>
       <h3>表示中の対面の内訳</h3><div id="graph-details" class="graph-details"></div>
     </section>
@@ -306,6 +312,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="./app.js?v=20"></script>
+  <script type="module" src="./app.js?v=21"></script>
 </body>
 </html>

@@ -641,3 +641,10 @@ dialog p { color: var(--muted); font-size: .82rem; }
 .graph-pair strong span { color:#316ba4; }
 .graph-pair small { color:var(--muted);font-variant-numeric:tabular-nums; }
 @media(max-width:440px) { .graph-fields { grid-template-columns:1fr; } }
+
+/* v21: independently zoomable graph viewport */
+.graph-zoom-toolbar { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.graph-zoom-toolbar #graph-zoom-level { min-width:52px; text-align:center; font-variant-numeric:tabular-nums; font-size:.85rem; }
+.graph-zoom-toolbar button { min-height:40px; }
+.graph-scroll { height:clamp(300px,62vh,640px); max-height:none; overflow:hidden; touch-action:none; overscroll-behavior:contain; user-select:none; -webkit-user-select:none; }
+.graph-scroll svg { display:block; width:100%; height:100%; max-width:none; touch-action:none; }
