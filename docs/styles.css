@@ -600,3 +600,12 @@ dialog p { color: var(--muted); font-size: .82rem; }
   .advantage-heading-actions .primary-button { padding: 8px 10px; font-size: .75rem; }
   .advantage-opponent strong { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* v16: actual finish breakdown in matchup judgement cards */
+.advantage-finishes { grid-column: 1 / -1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.advantage-finishes > div { min-width: 0; padding: 9px 10px; border-radius: 9px; background: var(--canvas); display: grid; gap: 4px; }
+.advantage-finishes span { font-size: .69rem; font-weight: 750; color: var(--muted); }
+.advantage-finishes strong { font-size: .78rem; line-height: 1.5; overflow-wrap: anywhere; }
+.advantage-win-finishes strong { color: var(--green); }
+.advantage-loss-finishes strong { color: var(--red); }
+@media (max-width: 440px) { .advantage-finishes { grid-template-columns: 1fr; } }

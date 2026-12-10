@@ -820,6 +820,10 @@ function renderAdvantage() {
         <strong>${summary.expectedPoints > 0 ? "+" : ""}${summary.expectedPoints.toFixed(2)}</strong>
         <span>ポイント期待値 / 戦</span>
       </div>
+      <div class="advantage-finishes">
+        <div class="advantage-win-finishes"><span>勝ち方</span><strong>${escapeHTML(finishDescription(summary.winFinishes))}</strong></div>
+        <div class="advantage-loss-finishes"><span>負け方</span><strong>${escapeHTML(finishDescription(summary.lossFinishes))}</strong></div>
+      </div>
       <div class="advantage-reverse">
         <span>リバース（発生試合数）</span>
         <strong>自分 ${summary.reverseOccurrences}回　相手 ${summary.opponentReverseOccurrences}回</strong>
@@ -858,6 +862,8 @@ function makeAdvantageScrollshots() {
       ...line(txt(row, ".ranking-number") + ". " + txt(row, ".advantage-opponent strong"), 26, true),
       ...line(txt(row, ".advantage-opponent small"), 21),
       ...line("実績：" + txt(row, ".judgement-badge") + "　勝率 " + txt(row, ".win-rate strong") + "　期待値 " + txt(row, ".expected strong"), 23, true),
+      ...line("勝ち方：" + txt(row, ".advantage-win-finishes strong"), 20),
+      ...line("負け方：" + txt(row, ".advantage-loss-finishes strong"), 20),
       ...line("リバース：" + txt(row, ".advantage-reverse strong"), 22)
     ];
     if (ref) {
