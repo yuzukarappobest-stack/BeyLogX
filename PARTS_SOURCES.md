@@ -28,3 +28,13 @@ Web版とiPhone版の両カタログに同じ名称で追加。既存の保存�
 ## 2026-12-10
 
 - ユーザー指定のV2ブレード4種（ドランソードV2、ヘルズサイズV2、ナイトシールドV2、ウィザードアローV2）をWeb版・iPhone版のBX / UX一覧に追加。旧版とは別名で記録・集計する。公式製品名称・発売情報の確認は今回の対象外。
+
+## 2026-12-26
+
+- UX-22 バニッシュルシファーWW：BX / UXの単体ブレード「バニッシュルシファー」を追加。ラチェットは一体型なので未選択で記録可能。WW（ウォールウェッジ）は登録済み。
+  - 公式：https://beyblade.takaratomy.co.jp/beyblade-x/lineup/ux22.html
+- BX-55 ホルスシャッター3-85MO：単体ブレード「ホルスシャッター」とビット「MO（メタルオーブ）」を追加。3-85は登録済み。
+  - 公式：https://beyblade.takaratomy.co.jp/beyblade-x/lineup/bx55.html
+  - ビット名称：https://beybladexwiki.com/ja/bits/metal-orb
+
+Web版・iPhone版に追加。既存記録の形式や集計処理は変更しない。
