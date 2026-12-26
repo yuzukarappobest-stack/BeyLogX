@@ -152,6 +152,15 @@ final class BeyLogXTests: XCTestCase {
         }
     }
 
+    func testUX22AndBX55PartsAreAvailableWithoutDuplicates() {
+        for blade in ["バニッシュルシファー", "ホルスシャッター"] {
+            XCTAssertEqual(PartsCatalog.standardBlades.filter { $0 == blade }.count, 1)
+        }
+        XCTAssertEqual(PartsCatalog.bits.filter { $0 == "MO（メタルオーブ）" }.count, 1)
+        XCTAssertTrue(PartsCatalog.bits.contains("WW（ウォールウェッジ）"))
+        XCTAssertTrue(PartsCatalog.ratchets.contains("3-85"))
+    }
+
     func testPartsAreSortedWithinAlphabetAndJapaneseSyllabary() throws {
         let sorted = PartsCatalog.sorted(["か", "B", "あ", "A"])
 
